@@ -8,14 +8,14 @@ const file = path.join(__dirname, '..', 'analytics.js');
 const src = fs.readFileSync(file, 'utf8');
 
 // Extract all track('NAME' ...) occurrences (single-quoted names),
-// plus the `|| 'NAME'` fallback strings used by dynamic serverAction/batchAction.
+// plus the `|| 'NAME'` fallback strings used by dynamic track(...) calls.
 const re = /track\(\s*'([^']+)'/g;
 const names = new Set();
 let m;
 while ((m = re.exec(src)) !== null) {
   names.add(m[1]);
 }
-const fallbackRe = /\|\|\s*'([A-Za-z][A-Za-z0-9_]*)'/g;
+const fallbackRe = /track\([^)]*\|\|\s*'([A-Za-z][A-Za-z0-9_]*)'/g;
 while ((m = fallbackRe.exec(src)) !== null) {
   names.add(m[1]);
 }
@@ -47,6 +47,7 @@ const required = [
   'extension_opened',
   'onboarding_shown', 'onboarding_provider_picked', 'onboarding_skip', 'onboarding_guide_opened',
   'configuration_started', 'connection_test_started', 'connection_test_succeeded', 'connection_test_failed',
+  'connection_failure_reported',
   'server_saved', 'server_save_failed', 'configuration_completed', 'first_server_viewed',
   'server_action', 'batch_action', 'export_ics', 'export_config',
   'config_import_started', 'config_import_succeeded', 'config_import_failed',

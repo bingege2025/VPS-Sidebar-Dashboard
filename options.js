@@ -114,6 +114,22 @@ function getProviderList() {
   return ordered.filter(panelType => PROVIDER_META[panelType]);
 }
 
+function getProviderName(panelType) {
+  if (typeof getProviderDisplayName === 'function') return getProviderDisplayName(panelType);
+  const meta = getProviderMeta(panelType);
+  return meta ? meta.name : panelType;
+}
+
+function updateProviderSelectLabels() {
+  const select = $('panelType');
+  if (!select) return;
+  Array.from(select.options).forEach(option => {
+    const experimental = /\(experimental\)/i.test(option.textContent);
+    const name = getProviderName(option.value);
+    option.textContent = experimental ? `${name} (experimental)` : name;
+  });
+}
+
 function renderProviderCards() {
   const wrap = $('providerCards');
   const select = $('panelType');
@@ -122,12 +138,13 @@ function renderProviderCards() {
   const selected = select.value || 'solusvm';
   wrap.innerHTML = getProviderList().map(panelType => {
     const meta = getProviderMeta(panelType);
+    const name = getProviderName(panelType);
     const active = panelType === selected;
     return `
       <button type="button" class="provider-card ${active ? 'active' : ''}" data-panel-type="${panelType}" aria-pressed="${active ? 'true' : 'false'}">
         <img class="provider-card-logo" src="${meta.logo}" alt="">
         <span class="provider-card-copy">
-          <span class="provider-card-name">${escapeHtml(meta.name)}</span>
+          <span class="provider-card-name">${escapeHtml(name)}</span>
           <span class="provider-card-meta">${escapeHtml(getProviderCredentialSummary(panelType))} · ${escapeHtml(getProviderEndpointSummary(panelType))}</span>
         </span>
       </button>
@@ -209,15 +226,15 @@ function uniqueServerName(baseName) {
 }
 
 function buildAutoServerName(panelType, endpoint) {
-  const meta = getProviderMeta(panelType);
+  const providerName = getProviderName(panelType);
   if (providerUsesAwsRegion(panelType)) {
-    return uniqueServerName(`${meta.name} ${String(endpoint || '').split('/')[0] || 'Server'}`);
+    return uniqueServerName(`${providerName} ${String(endpoint || '').split('/')[0] || 'Server'}`);
   }
   try {
     const url = new URL(endpoint);
-    return uniqueServerName(`${meta.name} ${url.hostname}`);
+    return uniqueServerName(`${providerName} ${url.hostname}`);
   } catch (e) {
-    return uniqueServerName(`${meta.name} Server`);
+    return uniqueServerName(`${providerName} Server`);
   }
 }
 
@@ -421,6 +438,7 @@ function openSetupBlockerMore() {
 
 // Apply internationalization translations
 function applyTranslations() {
+  updateProviderSelectLabels();
   $('i18n_title').innerHTML = lucideIcon('settings', 20) + '<span>VPS Dashboard · ' + t('subtitle') + '</span>';
   $('addBtn').innerHTML = lucideIcon('plus', 14) + t('btnAdd');
   $('i18n_labelName').textContent = t('labelName');
@@ -483,7 +501,7 @@ function applyTranslations() {
 
 function updatePanelHelp() {
   const panelType = $('panelType') ? $('panelType').value : 'solusvm';
-  const providerMeta = getProviderMeta(panelType);
+  const providerName = getProviderName(panelType);
   const guidePath = PROVIDER_GUIDE_PATHS[panelType];
   const guideWrap = document.querySelector('.provider-guide');
   const guideLink = $('providerGuideLink');
@@ -492,7 +510,7 @@ function updatePanelHelp() {
   if (guidePath) {
     if (guideWrap) guideWrap.style.display = '';
     if ($('providerGuideTitle')) {
-      $('providerGuideTitle').textContent = t('providerGuideTitle', { provider: providerMeta.name });
+      $('providerGuideTitle').textContent = t('providerGuideTitle', { provider: providerName });
     }
     if ($('providerGuideText')) {
       $('providerGuideText').textContent = t('providerGuideText');
@@ -543,6 +561,16 @@ function updatePanelHelp() {
     $('apiUrl').placeholder = t('placeholderUrlLightsail');
     $('apiKey').placeholder = t('placeholderKeyLightsail');
     $('apiHash').placeholder = t('placeholderHashLightsail');
+  } else if (panelType === 'racknerd_ctrl') {
+    $('i18n_labelUrl').textContent = t('labelUrlV2');
+    $('i18n_hintUrl').textContent = t('hintUrl');
+    $('i18n_labelKey').textContent = t('labelKey');
+    $('i18n_hintKey').textContent = t('hintKey');
+    $('i18n_labelHash').textContent = t('labelHash');
+    $('i18n_hintHash').textContent = t('hintHash');
+    $('apiUrl').placeholder = 'https://ctrl.racknerd.com/api/client/command.php';
+    $('apiKey').placeholder = t('placeholderKey');
+    $('apiHash').placeholder = t('placeholderHash');
   } else if (panelType === 'solusvm2' || panelType === 'virtfusion' || panelType === 'proxmox' || panelType === 'hetzner' || panelType === 'digitalocean') {
     $('i18n_labelUrl').textContent = t('labelUrlV2');
     $('i18n_hintUrl').textContent = t('hintUrlV2');
@@ -587,16 +615,17 @@ function renderServerList() {
     const isActive = s.id === editingServerId;
     const isDefault = s.id === defaultServerId;
     const providerMeta = getProviderMeta(s.panel_type);
+    const providerName = getProviderName(s.panel_type);
 
     return `
       <div class="server-item ${isActive ? 'active' : ''}" data-id="${s.id}">
-        <img class="server-logo" src="${providerMeta.logo}" alt="" title="${escapeHtml(providerMeta.name)}">
+        <img class="server-logo" src="${providerMeta.logo}" alt="" title="${escapeHtml(providerName)}">
         <div class="server-info">
           <div class="server-title-container">
             <span class="server-name">${escapeHtml(s.name)}</span>
             ${isDefault ? `<span class="badge-default">${t('badgeDefault')}</span>` : ''}
           </div>
-          <span class="server-host">${escapeHtml(host)} · ${escapeHtml(providerMeta.name)}</span>
+          <span class="server-host">${escapeHtml(host)} · ${escapeHtml(providerName)}</span>
         </div>
         <div class="server-actions">
           <button class="btn-icon copy" data-id="${s.id}" title="${t('copyTitle')}">${lucideIcon('copy', 14)}</button>
@@ -798,7 +827,7 @@ function loadConfig() {
         // Entered the configuration state for the provider the user picked
         // from the popup onboarding screen. Kept separate from
         // onboarding_provider_picked so "picked but never configured" is measurable.
-        if (typeof Analytics !== 'undefined') Analytics.configurationStarted(pendingPanel).catch(() => {});
+        if (typeof Analytics !== 'undefined') Analytics.configurationStarted(pendingPanel, 'onboarding').catch(() => {});
         return;
       }
 
@@ -961,6 +990,13 @@ function copyServer(id) {
 }
 
 // Test API connection
+function offerConnectionFailureReport(panelType, error) {
+  if (typeof Analytics === 'undefined' || !Analytics.connectionFailureReported) return;
+  if (!confirm(t('confirmReportConnectionFailure'))) return;
+  Analytics.connectionFailureReported(panelType, error).catch(() => {});
+  showMsg(t('msgReportConnectionFailureSent'), true);
+}
+
 function testConnection() {
   setSetupStillStuckVisible(false);
   const form = collectServerForm({ updateInputs: true });
@@ -991,6 +1027,7 @@ function testConnection() {
         if (typeof Analytics !== 'undefined') Analytics.connectionTestFailed(form.panelType, errMsg).catch(() => {});
         showMsg(t('msgTestFail', { error: errMsg }), false);
         setSetupStillStuckVisible(true);
+        offerConnectionFailureReport(form.panelType, errMsg);
         return;
       }
       if (resp && resp.success) {
@@ -1002,6 +1039,7 @@ function testConnection() {
         if (typeof Analytics !== 'undefined') Analytics.connectionTestFailed(form.panelType, errMsg).catch(() => {});
         showMsg(t('msgTestFail', { error: errMsg }), false);
         setSetupStillStuckVisible(true);
+        offerConnectionFailureReport(form.panelType, errMsg);
       }
     });
   } catch (e) {
@@ -1013,6 +1051,7 @@ function testConnection() {
     if (typeof Analytics !== 'undefined') Analytics.connectionTestFailed(form.panelType, e).catch(() => {});
     showMsg(t('msgTestFail', { error: e.message }), false);
     setSetupStillStuckVisible(true);
+    offerConnectionFailureReport(form.panelType, e);
   }
 }
 
@@ -1072,11 +1111,10 @@ function exportConfig() {
 }
 
 function enrichServerForICS(s) {
-  const meta = getProviderMeta(s.panel_type);
   return {
     id: s.id,
     name: s.name,
-    providerName: meta ? meta.name : '',
+    providerName: getProviderName(s.panel_type),
     url: s.apiUrl,
     expiryDate: s.expiryDate,
     expirySource: s.expirySource
@@ -1205,8 +1243,8 @@ function importConfigFile(file) {
 // Bind DOM events
 $('addBtn').addEventListener('click', () => {
   showNewForm();
-  // User explicitly started configuring a new server (defaults to SolusVM v1).
-  if (typeof Analytics !== 'undefined') Analytics.configurationStarted('solusvm').catch(() => {});
+  // User explicitly started configuring a new server (defaults to SolusVM v1 Legacy).
+  if (typeof Analytics !== 'undefined') Analytics.configurationStarted('solusvm', 'add_button').catch(() => {});
 });
 $('saveBtn').addEventListener('click', saveServer);
 $('testBtn').addEventListener('click', testConnection);

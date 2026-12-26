@@ -88,6 +88,12 @@ function requireSolusVM2Config(config) {
   }
 }
 
+function requireRackNerdCtrlConfig(config) {
+  if (!config || !config.apiKey || !config.apiHash) {
+    throw new Error('Selected RackNerd ctrl configuration is incomplete. API Key and API Hash are required');
+  }
+}
+
 function normalizeSolusVM1Url(config) {
   let url = config.apiUrl.trim();
   url = url.replace(/\/$/, '');
@@ -134,6 +140,88 @@ async function callSolusVM1(command, extraParams = {}, configOverride) {
     throw new Error(result.statusmsg || 'Operation failed');
   }
   return result;
+}
+
+function normalizeRackNerdCtrlUrl(config) {
+  return normalizeProviderEndpoint('racknerd_ctrl', config && config.apiUrl);
+}
+
+function normalizeRackNerdCtrlResource(value) {
+  if (typeof value !== 'string') return value;
+  const parts = value.split(',').map(part => part.trim());
+  if (parts.length < 4) return value;
+  const total = parts[0];
+  const used = parts[1];
+  const percent = parts[3];
+  return `${used},${total},${total},${percent}`;
+}
+
+function normalizeRackNerdCtrlResponse(raw = {}) {
+  const status = String(pickFirstDefined(raw.vmstat, raw.vmstate, raw.statusmsg, raw.state) || '').toLowerCase();
+  const ip = pickFirstDefined(raw.ipaddress, raw.ipaddr, raw.mainip, raw.ip);
+  return Object.assign({}, raw, {
+    status: raw.status || 'success',
+    statusmsg: status || raw.statusmsg || 'unknown',
+    vmstate: status || raw.vmstate || 'unknown',
+    vmstat: status || raw.vmstat || 'unknown',
+    ipaddress: ip,
+    ip,
+    mem: normalizeRackNerdCtrlResource(raw.mem),
+    hdd: normalizeRackNerdCtrlResource(raw.hdd),
+    bw: normalizeRackNerdCtrlResource(raw.bw),
+    apiExpiry: extractApiExpiry(raw)
+  });
+}
+
+async function callRackNerdCtrl(action, extraParams = {}, configOverride) {
+  const config = configOverride || await getActiveServerConfig();
+  requireRackNerdCtrlConfig(config);
+
+  const url = normalizeRackNerdCtrlUrl(config);
+  const params = new URLSearchParams();
+  params.append('key', config.apiKey);
+  params.append('hash', config.apiHash);
+  params.append('action', action);
+  for (const [key, value] of Object.entries(extraParams)) {
+    params.append(key, value);
+  }
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Accept': 'application/json',
+      'Content-Type': 'application/x-www-form-urlencoded'
+    },
+    body: params
+  }).catch(err => {
+    console.error(`[ERROR] RackNerd ctrl fetch failed for ${action}:`, err.message);
+    throw err;
+  });
+
+  if (!response.ok) {
+    throw new Error(`RackNerd ctrl API request failed: ${response.status}`);
+  }
+
+  const text = await response.text();
+  let result;
+  const trimmed = text.trim();
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try {
+      result = JSON.parse(trimmed);
+    } catch (e) {
+      result = parseApiResponse(trimmed);
+    }
+  } else {
+    result = parseApiResponse(trimmed);
+  }
+
+  if (!result || typeof result !== 'object' || Object.keys(result).length === 0) {
+    throw new Error('RackNerd ctrl API returned an unparseable response');
+  }
+  if (result.status && result.status !== 'success') {
+    throw new Error(result.statusmsg || 'RackNerd ctrl operation failed');
+  }
+  return normalizeRackNerdCtrlResponse(result);
 }
 
 function normalizeSolusVM2BaseUrl(config) {
@@ -1716,6 +1804,7 @@ function parseApiResponse(text) {
 async function listServers() {
   return await withActivePanel({
     solusvm: config => callSolusVM1('list', {}, config),
+    racknerd_ctrl: config => callRackNerdCtrl('info', { status: 'true', bw: 'true', hdd: 'true', mem: 'true', ipaddr: 'true' }, config),
     solusvm2: config => getSolusVM2Server(config),
     virtfusion: config => getVirtFusionSingle(config),
     virtualizor: config => getVirtualizorSingle(config),
@@ -1731,6 +1820,7 @@ async function listServers() {
 async function getServerInfo() {
   return await withActivePanel({
     solusvm: config => callSolusVM1('info', { status: 'true', bw: 'true', hdd: 'true', mem: 'true', ipaddr: 'true' }, config),
+    racknerd_ctrl: config => callRackNerdCtrl('info', { status: 'true', bw: 'true', hdd: 'true', mem: 'true', ipaddr: 'true' }, config),
     solusvm2: config => getSolusVM2Server(config),
     virtfusion: config => getVirtFusionSingle(config),
     virtualizor: config => getVirtualizorSingle(config),
@@ -1746,6 +1836,7 @@ async function getServerInfo() {
 async function getServerStatus() {
   return await withActivePanel({
     solusvm: config => callSolusVM1('status', {}, config),
+    racknerd_ctrl: config => callRackNerdCtrl('status', {}, config),
     solusvm2: config => getSolusVM2Server(config),
     virtfusion: config => getVirtFusionSingle(config),
     virtualizor: config => getVirtualizorSingle(config),
@@ -1761,6 +1852,7 @@ async function getServerStatus() {
 async function rebootServer() {
   return await withActivePanel({
     solusvm: config => callSolusVM1('reboot', {}, config),
+    racknerd_ctrl: config => callRackNerdCtrl('reboot', {}, config),
     solusvm2: config => callSolusVM2Action('reboot', config),
     virtfusion: config => callVirtFusionAction('reboot', config),
     virtualizor: config => callVirtualizorAction('reboot', config),
@@ -1776,6 +1868,7 @@ async function rebootServer() {
 async function bootServer() {
   return await withActivePanel({
     solusvm: config => callSolusVM1('boot', {}, config),
+    racknerd_ctrl: config => callRackNerdCtrl('boot', {}, config),
     solusvm2: config => callSolusVM2Action('boot', config),
     virtfusion: config => callVirtFusionAction('boot', config),
     virtualizor: config => callVirtualizorAction('boot', config),
@@ -1791,6 +1884,7 @@ async function bootServer() {
 async function shutdownServer() {
   return await withActivePanel({
     solusvm: config => callSolusVM1('shutdown', {}, config),
+    racknerd_ctrl: config => callRackNerdCtrl('shutdown', {}, config),
     solusvm2: config => callSolusVM2Action('shutdown', config),
     virtfusion: config => callVirtFusionAction('shutdown', config),
     virtualizor: config => callVirtualizorAction('shutdown', config),
@@ -1810,6 +1904,7 @@ async function testConnection(config) {
       requireSolusVM1Config(config);
       return callSolusVM1('info', {}, config);
     },
+    racknerd_ctrl: () => callRackNerdCtrl('info', { status: 'true', bw: 'true', hdd: 'true', mem: 'true', ipaddr: 'true' }, config),
     solusvm2: () => getSolusVM2Server(config),
     virtfusion: () => getVirtFusionSingle(config),
     virtualizor: () => getVirtualizorSingle(config),
@@ -1842,6 +1937,13 @@ const PANEL_HANDLERS = {
     reboot: config => callSolusVM1('reboot', {}, config),
     boot: config => callSolusVM1('boot', {}, config),
     shutdown: config => callSolusVM1('shutdown', {}, config)
+  },
+  racknerd_ctrl: {
+    info: config => callRackNerdCtrl('info', { status: 'true', bw: 'true', hdd: 'true', mem: 'true', ipaddr: 'true' }, config),
+    status: config => callRackNerdCtrl('status', {}, config),
+    reboot: config => callRackNerdCtrl('reboot', {}, config),
+    boot: config => callRackNerdCtrl('boot', {}, config),
+    shutdown: config => callRackNerdCtrl('shutdown', {}, config)
   },
   solusvm2: {
     info: config => getSolusVM2Server(config),

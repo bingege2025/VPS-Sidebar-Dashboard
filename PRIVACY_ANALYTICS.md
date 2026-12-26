@@ -11,22 +11,25 @@
 > VPS Dashboard collects only anonymous, aggregated feature-usage events to
 > understand how the extension is used (for example, when the extension is opened,
 > which provider type you connect, and whether expiry reminders are enabled).
+> If a connection test fails, you may optionally send a redacted diagnostic
+> summary after confirming a prompt.
 > We use Google Analytics 4 via the Measurement Protocol. We do **not** collect your
 > API keys, credentials, tokens, IP addresses, server hostnames, instance names, or
 > any account-identifying information. As with any request to a third-party service,
 > Google Analytics receives the network IP address that sends each event; we do not
-> place any IP address in the event data itself. A random, non-identifying client ID
-> (`crypto.randomUUID()`) is stored locally in `chrome.storage.local` purely to
-> de-duplicate events; it is not linked to you or your servers.
+> place any IP address in the event data itself. Random, non-identifying IDs
+> (`crypto.randomUUID()`) are stored locally in `chrome.storage.local` purely to
+> de-duplicate events and group events within one short session; they are not
+> linked to you or your servers.
 
 **中文**
 > VPS Dashboard 仅收集匿名的、聚合的功能使用事件，以了解扩展的使用情况（例如扩展被打开、
-> 连接了哪种服务商类型、是否启用了到期提醒）。我们通过 Measurement Protocol 使用 Google
-> Analytics 4。我们**不**收集你的 API 密钥、凭据、令牌、IP 地址、服务器主机名、实例名称或任何
-> 可识别账户的信息。与任何发往第三方服务的请求一样，Google Analytics 会收到用于传输该事件
-> 的网络 IP 地址；我们不会在事件数据本身中写入任何 IP 地址。一个随机且不可识别的
-> client ID（`crypto.randomUUID()`）仅保存在本地
-> `chrome.storage.local` 中，用于去重，不与你或你的服务器关联。
+> 连接了哪种服务商类型、是否启用了到期提醒）。如果连接测试失败，你可以在确认弹窗后选择发送
+> 一条脱敏诊断摘要。我们通过 Measurement Protocol 使用 Google Analytics 4。我们**不**收集你的
+> API 密钥、凭据、令牌、IP 地址、服务器主机名、实例名称或任何可识别账户的信息。与任何发往
+> 第三方服务的请求一样，Google Analytics 会收到用于传输该事件的网络 IP 地址；我们不会在事件
+> 数据本身中写入任何 IP 地址。随机且不可识别的 ID（`crypto.randomUUID()`）仅保存在本地
+> `chrome.storage.local` 中，用于去重和短会话归因，不与你或你的服务器关联。
 
 ---
 
@@ -35,10 +38,11 @@
 | 收集（匿名） | 绝不收集 |
 |---|---|
 | `extension_opened` | API keys / API hash / tokens |
-| `test_connection` / `provider_connected`（仅含匿名 provider 类型：solusvm_v1 / solusvm_v2 / aws_ec2 / virtfusion / …） | IP 地址、精确到用户的地理位置* |
+| `test_connection` / `provider_connected`（仅含匿名 provider 类型：solusvm_v1 / racknerd_ctrl / solusvm_v2 / aws_ec2 / virtfusion / …） | IP 地址、精确到用户的地理位置* |
 | `expiry_reminder_enabled`、`expiry_reminder_fired` | 服务器主机名 / IP / 实例名 |
 | `test_connection`、`save_server`、`server_action`(refresh/reboot/boot/shutdown)、`batch_action`(batch_refresh/batch_reboot/batch_shutdown)、`export_ics`、`export_config`、`import_config`、`request_provider`、`report_bug`、`contact_dev`、`view_guide`（均带匿名 `provider` 类型，动作类另带 `action`）；`onboarding_shown` / `onboarding_provider_picked` / `onboarding_skip` / `onboarding_guide_opened` | 任何账号或服务器识别信息 |
-| 匿名 `client_id`（本地 UUID，仅去重） | 实际配置内容、服务器列表 |
+| 用户确认后的 `connection_failure_reported`：固定分类 `error_type` 与脱敏 `error_summary` | 原始错误全文、URL、IP、主机名、API Key、Token、Password、Authorization Header、请求内容、API 返回报文 |
+| 匿名 `client_id` 与短会话 `app_session_id`（本地 UUID，仅去重/归因） | 实际配置内容、服务器列表 |
 
 \* 见第 6 节关于 IP 的重要说明。
 
@@ -49,6 +53,8 @@
 - 使用 `crypto.randomUUID()` 生成，存入 `chrome.storage.local`（`analytics_client_id`）。
 - 同一浏览器内稳定；卸载扩展即消失（不跨设备、不与用户身份关联）。
 - 提供 `analytics_opt_out` 开关（见第 10 节），尊重用户退出。
+- 另有短会话 `app_session_id` 与 `event_seq`，仅用于判断同一浏览器内 30 分钟会话中的事件顺序；
+  30 分钟无活动后自动换新，不包含任何账号或服务器信息。
 
 ---
 
@@ -158,6 +164,8 @@ MV3 扩展默认 CSP 为 `script-src 'self'; object-src 'self'`，**不限制 `f
 | `expiry_reminder_enabled` | options.js `remindersEnabled` 勾选 | 无 |
 | `expiry_reminder_fired` | background.js `checkExpiryReminders()` 实际发通知 | 无 |
 | `request_provider` / `report_bug` / `contact_dev` | popup.js footer 反馈链接 | 无 |
+| `setup_blocker` | options.js 配置页低强调反馈入口 | `provider`、`reason`（固定选项，不含自由文本） |
+| `connection_failure_reported` | options.js 连接测试失败后，用户确认上报脱敏诊断 | `provider`、`error_type`、`diagnostic_type`、`error_summary`（已脱敏、截断） |
 | 卸载页（`setUninstallURL`，非 GA 事件） | background.js `setupUninstallUrl()` | 仅匿名 `cid`，落在自建落地页 URL 上 |
 
 ---

@@ -74,7 +74,10 @@ PRIVATSPHÄRE
 
 ANONYME ANALYTIK
 
-Die Erweiterung kann anonyme Nutzungsereignisse (z. B. Öffnen der Erweiterung, Klick auf Aktualisieren/Neustart, Ansehen einer Anleitung) an Google Analytics senden. Diese Ereignisse enthalten nur den Funktionsnamen und den Anbietertyp – niemals API-Schlüssel, Zugangsdaten, Hostnamen oder Serverinhalte. Wie bei jeder Anfrage an einen Drittanbieter erhält Google die Netzwerk-IP, mit der das jeweilige Ereignis gesendet wird; wir fügen dem Ereignis keine IP hinzu. Du kannst die Analyse in den Einstellungen vollständig deaktivieren.
+Die Erweiterung kann anonyme Nutzungsereignisse (z. B. Öffnen der Erweiterung, Klick auf Aktualisieren/Neustart, Ansehen einer Anleitung) an Google Analytics senden. Diese Ereignisse enthalten nur den Funktionsnamen und den Anbietertyp – niemals API-Schlüssel, Zugangsdaten, Hostnamen oder Serverinhalte. Wie bei jeder Anfrage an einen Drittanbieter erhält Google die Netzwerk-I
+
+
+P, mit der das jeweilige Ereignis gesendet wird; wir fügen dem Ereignis keine IP hinzu. Du kannst die Analyse in den Einstellungen vollständig deaktivieren.
 
 WAS VPS DASHBOARD NICHT TUT
 

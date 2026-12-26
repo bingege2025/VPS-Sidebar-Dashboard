@@ -134,6 +134,11 @@ function escapeHtml(str) {
 }
 
 // normalizeTagList, normalizeServers, getAllTagsFromServers, PROVIDER_META, getProviderMeta → shared.js
+function getProviderName(panelType) {
+  if (typeof getProviderDisplayName === 'function') return getProviderDisplayName(panelType);
+  const meta = getProviderMeta(panelType);
+  return meta ? meta.name : panelType;
+}
 
 // Deterministic hue (0-359) from tag name — same tag always gets the same chip color
 function getTagHue(tag) {
@@ -152,7 +157,7 @@ function updateTriggerDisplay(server) {
   const aliasEl = $('selectedServerName');
   const meta = server ? getProviderMeta(server.panel_type) : null;
   if (triggerLogo) triggerLogo.src = meta ? meta.logo : PROVIDER_META_DEFAULT.logo;
-  if (providerEl) providerEl.textContent = meta ? meta.name : '';
+  if (providerEl) providerEl.textContent = server ? getProviderName(server.panel_type) : '';
   if (aliasEl) aliasEl.textContent = server ? server.name : window.t('noServers');
 }
 
@@ -400,11 +405,10 @@ function exportCurrentServerICS(t) {
     const thresholds = (Array.isArray(data.expiryThresholds) && data.expiryThresholds.length)
       ? data.expiryThresholds
       : DEFAULT_EXPIRY_THRESHOLDS.slice();
-    const meta = getProviderMeta(s.panel_type);
     const ics = buildICS([{
       id: s.id,
       name: s.name,
-      providerName: meta ? meta.name : '',
+      providerName: getProviderName(s.panel_type),
       url: s.apiUrl,
       expiryDate: s.expiryDate,
       expirySource: s.expirySource
@@ -526,11 +530,11 @@ function exportCurrentServerICS(t) {
 
     function renderOnboarding() {
       // Onboarding providers — keep in sync with options.html #panelType options.
-      const ONBOARDING_PROVIDERS = ['solusvm', 'solusvm2', 'ec2', 'lightsail', 'virtfusion', 'virtualizor', 'proxmox', 'hetzner', 'digitalocean'];
+      const ONBOARDING_PROVIDERS = ['solusvm', 'racknerd_ctrl', 'solusvm2', 'ec2', 'lightsail', 'virtfusion', 'virtualizor', 'proxmox', 'hetzner', 'digitalocean'];
       const ONBOARDING_GUIDE_BASE = 'https://a.meng.mom';
       const cards = ONBOARDING_PROVIDERS.map(pt => {
         const meta = (typeof getProviderMeta === 'function') ? getProviderMeta(pt) : { name: pt, logo: 'logos/default.svg' };
-        const safeName = (meta.name || pt).replace(/"/g, '&quot;');
+        const safeName = getProviderName(pt).replace(/"/g, '&quot;');
         return '<button class="provider-card" data-panel="' + pt + '" type="button">' +
                  '<img class="provider-logo" src="' + meta.logo + '" alt="' + safeName + '" />' +
                  '<span class="provider-name">' + safeName + '</span>' +
@@ -637,10 +641,11 @@ function exportCurrentServerICS(t) {
       
       const optionHtml = (s) => {
         const meta = getProviderMeta(s.panel_type);
+        const providerName = getProviderName(s.panel_type);
         return `<div class="select-option ${s.id === activeId ? 'selected' : ''}" data-id="${escapeHtml(s.id)}">` +
           `<img class="option-logo" src="${meta.logo}" alt="">` +
           `<div class="option-text">` +
-            `<span class="option-provider">${escapeHtml(meta.name)}</span>` +
+            `<span class="option-provider">${escapeHtml(providerName)}</span>` +
             `<span class="option-alias">${escapeHtml(s.name)}</span>` +
           `</div></div>`;
       };

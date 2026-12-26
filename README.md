@@ -10,7 +10,8 @@ VPS Dashboard started as a small SolusVM sidepanel tool. Since v1.5.0, it has mo
 
 ## Supported Providers And Panels
 
-- [x] SolusVM v1
+- [x] SolusVM v1 (Legacy)
+- [x] RackNerd ctrl
 - [x] AWS EC2
 - [x] SolusVM v2 experimental
 - [x] VirtFusion experimental
@@ -80,7 +81,8 @@ https://chromewebstore.google.com/detail/solusvm-vps-dashboard/eopncllcllcigednk
 
 Credential requirements vary by provider.
 
-- **SolusVM v1**: API URL, API Key, and API Hash from your provider's SolusVM panel.
+- **SolusVM v1 (Legacy)**: API URL, API Key, and API Hash from your provider's older SolusVM panel.
+- **RackNerd ctrl**: API Key and API Hash from the per-server API tab in RackNerd ctrl. The endpoint is prefilled.
 - **SolusVM v2 experimental**: API URL and API token.
 - **VirtFusion experimental**: API URL and API token.
 - **Virtualizor experimental**: panel URL, API Key, and API Password. Single-VPS accounts are supported first; provider behavior may vary.

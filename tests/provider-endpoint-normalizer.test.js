@@ -21,7 +21,17 @@ function run() {
   assert.strictEqual(
     ctx.normalizeProviderEndpoint('solusvm', 'panel.example.com'),
     'https://panel.example.com/api/client/command.php',
-    'SolusVM v1 should accept a bare host'
+    'SolusVM v1 Legacy should accept a bare host'
+  );
+  assert.strictEqual(ctx.getProviderDisplayName('solusvm'), 'SolusVM v1 (Legacy)', 'SolusVM v1 should be labeled as legacy');
+  ctx.t = key => key === 'providerLegacySuffix' ? '旧版' : key;
+  assert.strictEqual(ctx.getProviderDisplayName('solusvm'), 'SolusVM v1 (旧版)', 'SolusVM v1 legacy label should be localizable');
+  assert.strictEqual(ctx.getProviderDisplayName('racknerd_ctrl'), 'RackNerd ctrl', 'RackNerd ctrl should have its own provider label');
+
+  assert.strictEqual(
+    ctx.normalizeProviderEndpoint('racknerd_ctrl', ''),
+    'https://ctrl.racknerd.com/api/client/command.php',
+    'RackNerd ctrl should prefill its API endpoint'
   );
 
   assert.strictEqual(
@@ -79,7 +89,7 @@ function run() {
   );
 
   assert.strictEqual(ctx.providerNeedsApiHash('digitalocean'), false, 'DigitalOcean should not need Hash');
-  assert.strictEqual(ctx.providerNeedsApiHash('solusvm'), true, 'SolusVM v1 should need Hash');
+  assert.strictEqual(ctx.providerNeedsApiHash('solusvm'), true, 'SolusVM v1 Legacy should need Hash');
   assert.strictEqual(ctx.isValidProviderEndpoint('ec2', 'us-east-1/i-0abc123def4567890'), true, 'EC2 region/instance should validate');
   assert.strictEqual(ctx.isValidProviderEndpoint('ec2', 'not-a-region'), false, 'Invalid AWS region should fail');
 

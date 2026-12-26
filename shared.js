@@ -137,6 +137,7 @@ function getAllTagsFromServers(list) {
 // Provider display metadata (name + bundled logo) keyed by panel_type
 const PROVIDER_META = {
   solusvm:      { name: 'SolusVM v1',    logo: 'logos/solusvm.svg' },
+  racknerd_ctrl:{ name: 'RackNerd ctrl', logo: 'logos/default.svg' },
   solusvm2:     { name: 'SolusVM v2',    logo: 'logos/solusvm2.svg' },
   ec2:          { name: 'AWS EC2',       logo: 'logos/ec2.svg' },
   lightsail:    { name: 'AWS Lightsail', logo: 'logos/lightsail.svg' },
@@ -147,8 +148,16 @@ const PROVIDER_META = {
   digitalocean: { name: 'DigitalOcean',  logo: 'logos/digitalocean.svg' }
 };
 const PROVIDER_META_DEFAULT = { name: 'VPS', logo: 'logos/default.svg' };
+const PROVIDER_LEGACY_SUFFIX = {
+  en: 'Legacy',
+  zh: '旧版',
+  de: 'Legacy-Version',
+  fr: 'héritage',
+  ru: 'устаревшая версия'
+};
 const PROVIDER_ORDER = [
   'solusvm',
+  'racknerd_ctrl',
   'solusvm2',
   'virtfusion',
   'virtualizor',
@@ -161,12 +170,32 @@ const PROVIDER_ORDER = [
 const PROVIDER_HASH_OPTIONAL = ['solusvm2', 'virtfusion', 'proxmox', 'hetzner', 'digitalocean'];
 const PROVIDER_AWS_REGIONS = ['lightsail', 'ec2'];
 const PROVIDER_DEFAULT_API_URLS = {
+  racknerd_ctrl: 'https://ctrl.racknerd.com/api/client/command.php',
   hetzner: 'https://api.hetzner.cloud/v1',
   digitalocean: 'https://api.digitalocean.com/v2'
 };
 
 function getProviderMeta(panelType) {
   return PROVIDER_META[panelType] || PROVIDER_META_DEFAULT;
+}
+
+function getProviderDisplayName(panelType) {
+  const meta = getProviderMeta(panelType);
+  if (panelType !== 'solusvm') return meta.name;
+
+  if (typeof t === 'function') {
+    const translated = t('providerLegacySuffix');
+    if (translated && translated !== 'providerLegacySuffix') {
+      return `${meta.name} (${translated})`;
+    }
+  }
+
+  let lang = 'en';
+  try {
+    if (typeof window !== 'undefined' && window.currentLang) lang = window.currentLang;
+  } catch (e) {}
+  const suffix = PROVIDER_LEGACY_SUFFIX[lang] || PROVIDER_LEGACY_SUFFIX.en;
+  return `${meta.name} (${suffix})`;
 }
 
 function providerNeedsApiHash(panelType) {
@@ -209,7 +238,7 @@ function normalizeProviderEndpoint(panelType, rawValue) {
   if (!/^https?:\/\//i.test(value)) value = `https://${value}`;
   value = value.replace(/\/$/, '');
 
-  if (panelType === 'solusvm') {
+  if (panelType === 'solusvm' || panelType === 'racknerd_ctrl') {
     value = value.replace(/\/api$/i, '');
     if (!/\/api\/client\/command\.php$/i.test(value)) {
       value = `${value}/api/client/command.php`;

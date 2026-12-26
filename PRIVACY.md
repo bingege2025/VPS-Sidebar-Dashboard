@@ -13,7 +13,7 @@ This Privacy Policy describes how the **VPS Dashboard** extension (referred to a
 ### 1. What Data We Collect
 The Extension does **not** collect your API credentials, API URLs, API keys, API hashes, API tokens, cloud secret keys, hostnames, IP addresses, instance IDs, server aliases, browsing history, or VPS content. As with any request to a third-party service, Google Analytics receives the network IP address used to send each anonymous usage event; we do not place any IP address in the event data itself.
 
-The Extension may collect anonymous feature-usage events through Google Analytics 4 Measurement Protocol. Examples include opening the extension, testing a connection, saving a server profile, clicking refresh/reboot/shutdown, exporting/importing configuration, viewing a setup guide, or using feedback links. These events include the feature name and provider type only, such as `aws_ec2`, `solusvm_v1`, `virtfusion`, or `virtualizor`.
+The Extension may collect anonymous feature-usage events through Google Analytics 4 Measurement Protocol. Examples include opening the extension, testing a connection, saving a server profile, clicking refresh/reboot/shutdown, exporting/importing configuration, viewing a setup guide, or using feedback links. These events include the feature name and provider type only, such as `aws_ec2`, `racknerd_ctrl`, `solusvm_v1`, `virtfusion`, or `virtualizor`.
 
 The Extension stores a random anonymous client identifier in `chrome.storage.local` only to de-duplicate usage events. This identifier is not linked to your server configuration or personal identity.
 
@@ -43,7 +43,7 @@ If you have any questions or feedback regarding this Privacy Policy, please open
 ### 1. 收集的数据
 本扩展**不会**收集您的 API 凭证、API URL、API Key、API Hash、API Token、云服务 Secret Key、主机名、IP 地址、实例 ID、服务器别名、浏览历史或 VPS 内容。与任何发往第三方服务的请求一样，Google Analytics 会收到用于发送匿名使用事件的网络 IP 地址；我们不会在事件数据本身中写入任何 IP 地址。
 
-本扩展可能会通过 Google Analytics 4 Measurement Protocol 收集匿名功能使用事件，例如打开扩展、测试连接、保存服务器配置、点击刷新/重启/关机、导出/导入配置、查看配置指南或点击反馈链接。这些事件只包含功能名称和供应商类型，例如 `aws_ec2`、`solusvm_v1`、`virtfusion` 或 `virtualizor`。
+本扩展可能会通过 Google Analytics 4 Measurement Protocol 收集匿名功能使用事件，例如打开扩展、测试连接、保存服务器配置、点击刷新/重启/关机、导出/导入配置、查看配置指南或点击反馈链接。这些事件只包含功能名称和供应商类型，例如 `aws_ec2`、`racknerd_ctrl`、`solusvm_v1`、`virtfusion` 或 `virtualizor`。
 
 本扩展会在 `chrome.storage.local` 中保存一个随机匿名客户端 ID，仅用于区分匿名使用事件。该 ID 不会与您的服务器配置或个人身份绑定。
 

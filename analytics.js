@@ -3,7 +3,8 @@
  *
  * Design goals (see PRIVACY_ANALYTICS.md):
  *   • Pure client-side, no backend. Talks to GA4 Measurement Protocol directly.
- *   • Sends ONLY anonymous feature-usage events.
+ *   • Sends ONLY anonymous feature-usage events and user-confirmed,
+ *     redacted connection diagnostics.
  *   • NEVER includes credentials, API keys, IP addresses, hostnames,
  *     instance names, or any account/identifying data.
  *   • Stable anonymous client_id via crypto.randomUUID() in chrome.storage.local.
@@ -34,6 +35,10 @@
   var GA_DEBUG_ENDPOINT = 'https://www.google-analytics.com/debug/mp/collect';
 
   var CLIENT_ID_KEY = 'analytics_client_id';
+  var SESSION_ID_KEY = 'analytics_session_id';
+  var SESSION_LAST_SEEN_KEY = 'analytics_session_last_seen';
+  var SESSION_SEQ_KEY = 'analytics_session_seq';
+  var SESSION_TIMEOUT_MS = 30 * 60 * 1000;
   var OPT_OUT_KEY = 'analytics_opt_out';
 
   // Developer self-exclusion: when true on THIS browser, no events are sent.
@@ -59,6 +64,7 @@
   // Only the provider *kind* is reported; never an account or instance id.
   var PROVIDER_EVENT_VALUE = {
     solusvm: 'solusvm_v1',
+    racknerd_ctrl: 'racknerd_ctrl',
     solusvm2: 'solusvm_v2',
     ec2: 'aws_ec2',
     virtfusion: 'virtfusion',
@@ -99,6 +105,40 @@
     });
   }
 
+  function getAppVersion() {
+    try {
+      if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) {
+        return chrome.runtime.getManifest().version || 'unknown';
+      }
+    } catch (e) {}
+    return 'unknown';
+  }
+
+  function getSessionInfo() {
+    return new Promise(function (resolve) {
+      if (!hasStorage()) {
+        resolve({ app_session_id: newClientId(), event_seq: 1 });
+        return;
+      }
+      chrome.storage.local.get([SESSION_ID_KEY, SESSION_LAST_SEEN_KEY, SESSION_SEQ_KEY], function (data) {
+        data = data || {};
+        var now = Date.now();
+        var lastSeen = Number(data[SESSION_LAST_SEEN_KEY]) || 0;
+        var sessionId = data[SESSION_ID_KEY];
+        var expired = !sessionId || !lastSeen || (now - lastSeen > SESSION_TIMEOUT_MS);
+        var seq = expired ? 1 : (Number(data[SESSION_SEQ_KEY]) || 0) + 1;
+        if (expired) sessionId = newClientId();
+        chrome.storage.local.set({
+          [SESSION_ID_KEY]: sessionId,
+          [SESSION_LAST_SEEN_KEY]: now,
+          [SESSION_SEQ_KEY]: seq
+        }, function () {
+          resolve({ app_session_id: sessionId, event_seq: seq });
+        });
+      });
+    });
+  }
+
   // Read all on/off flags in a single storage call.
   function readFlags() {
     return new Promise(function (resolve) {
@@ -135,8 +175,15 @@
         console.debug('[analytics] self-excluded on this browser; event skipped:', eventName);
         return;
       }
-      return getClientId().then(function (clientId) {
-        var eventParams = Object.assign({ engagement_time_msec: '100' }, params || {});
+      return Promise.all([getClientId(), getSessionInfo()]).then(function (values) {
+        var clientId = values[0];
+        var session = values[1] || {};
+        var eventParams = Object.assign({
+          engagement_time_msec: '100',
+          app_version: getAppVersion(),
+          app_session_id: session.app_session_id || 'unknown',
+          event_seq: Number(session.event_seq) || 0
+        }, params || {});
         var payload = {
           client_id: clientId,
           events: [{ name: eventName, params: eventParams }]
@@ -172,6 +219,23 @@
   function setupBlockerReason(reason) {
     reason = String(reason || '');
     return SETUP_BLOCKER_REASON[reason] ? reason : 'other';
+  }
+
+  function sanitizeErrorSummary(error) {
+    var s = String(error == null ? '' : (error.message || error));
+    if (!s) return 'empty_error';
+    s = s.slice(0, 500);
+    s = s.replace(/https?:\/\/[^\s"'<>]+/gi, '[url]');
+    s = s.replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/gi, '[host]');
+    s = s.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[ip]');
+    s = s.replace(/\b[a-f0-9:]{2,}:[a-f0-9:]{2,}\b/gi, '[ip]');
+    s = s.replace(/\b(?:key|api[_-]?key|api\s+key|token|secret|hash|password|authorization)\s*[:=]\s*[^\s&]+/gi, '$1=[redacted]');
+    s = s.replace(/\b((?:api\s+key|api[_-]?key|token|secret|hash|password|authorization)\s+(?:is\s+|was\s+)?)["']?[^\s,;]+/gi, '$1[redacted]');
+    s = s.replace(/\bBearer\s+[A-Za-z0-9._~+\/=-]+/gi, 'Bearer [redacted]');
+    s = s.replace(/\b[A-Za-z0-9_=-]{24,}\b/g, '[redacted]');
+    s = s.replace(/[^\x20-\x7E]/g, ' ');
+    s = s.replace(/\s+/g, ' ').trim();
+    return s.slice(0, 120) || 'redacted_error';
   }
 
   // Action → dedicated ASCII snake_case GA4 event name.
@@ -232,8 +296,10 @@
     // 3. Configuration
     //    configuration_started is deliberately separate from
     //    onboarding_provider_picked so "picked but never configured" is measurable.
-    configurationStarted: function (panelType) {
-      return track('configuration_started', { provider: providerEventValue(panelType) });
+    configurationStarted: function (panelType, source) {
+      source = String(source || 'unknown');
+      if (!/^(onboarding|add_button|empty_state|unknown)$/.test(source)) source = 'unknown';
+      return track('configuration_started', { provider: providerEventValue(panelType), entry_source: source });
     },
     connectionTestStarted: function (panelType) {
       return track('connection_test_started', { provider: providerEventValue(panelType) });
@@ -243,6 +309,14 @@
     },
     connectionTestFailed: function (panelType, error) {
       return track('connection_test_failed', { provider: providerEventValue(panelType), error_type: classifyError(error) });
+    },
+    connectionFailureReported: function (panelType, error) {
+      return track('connection_failure_reported', {
+        provider: providerEventValue(panelType),
+        error_type: classifyError(error),
+        error_summary: sanitizeErrorSummary(error),
+        diagnostic_type: 'connection_test_failure'
+      });
     },
     serverSaved: function (panelType, isNew) {
       return track('server_saved', { provider: providerEventValue(panelType), is_new: !!isNew });
