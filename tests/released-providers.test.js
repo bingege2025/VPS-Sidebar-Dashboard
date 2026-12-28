@@ -23,6 +23,7 @@ function makeFetch(handler) {
 function loadBackground(fetchImpl) {
   const context = {
     console,
+    URL,
     URLSearchParams,
     TextEncoder,
     crypto: globalThis.crypto,
@@ -145,6 +146,51 @@ async function testProxmoxNoVms() {
     () => ctx.getProxmoxSingle({ apiUrl: 'https://pve.example.com', apiKey: 'k' }),
     /No VMs\/containers found/,
     'proxmox no vms'
+  );
+}
+
+async function testProxmoxInvalidUrlScheme() {
+  const ctx = loadBackground(makeFetch(() => ({})));
+  await assertThrowsAsync(
+    () => ctx.getProxmoxSingle({ apiUrl: 'pve.example.com:8006', apiKey: 'k' }),
+    /Invalid Proxmox API URL.*http:\/\/ or https:\/\//i,
+    'proxmox missing url scheme'
+  );
+}
+
+async function testProxmoxUrlWithQueryRejected() {
+  const ctx = loadBackground(makeFetch(() => ({})));
+  await assertThrowsAsync(
+    () => ctx.getProxmoxSingle({ apiUrl: 'https://www.google.com/search?q=proxmox', apiKey: 'k' }),
+    /remove query parameters/i,
+    'proxmox query string rejected'
+  );
+}
+
+async function testProxmoxUrlHashStripped() {
+  const seen = [];
+  const ctx = loadBackground(makeFetch(url => {
+    seen.push(url);
+    if (/\/nodes$/.test(url)) return { data: [{ node: 'pve' }] };
+    if (/\/qemu$/.test(url)) return { data: [{ vmid: 100 }] };
+    if (/\/lxc$/.test(url)) return { data: [] };
+    return { data: { vmid: 100, name: 'hash-vm', status: 'running', maxmem: GB, maxdisk: 10 * GB } };
+  }));
+  const s = await ctx.getProxmoxSingle({
+    apiUrl: 'https://pve.example.com:8006/#v1:0:=qemu%2F100',
+    apiKey: 'k'
+  });
+  assert.strictEqual(s.hostname, 'hash-vm', 'proxmox hash stripped works');
+  assert.strictEqual(seen[0], 'https://pve.example.com:8006/api2/json/nodes', 'proxmox hash stripped before /api2/json');
+}
+
+async function testProxmoxHtmlResponseError() {
+  const html = '<!doctype html><html itemscope="" itemtype="http://schema.org/SearchResultsPage"><head></head><body>Google</body></html>';
+  const ctx = loadBackground(makeFetch(() => html));
+  await assertThrowsAsync(
+    () => ctx.getProxmoxSingle({ apiUrl: 'https://pve.example.com:8006', apiKey: 'k' }),
+    /returned an HTML page instead of JSON/i,
+    'proxmox html response friendly error'
   );
 }
 
@@ -325,6 +371,10 @@ async function run() {
   await testProxmoxActionMapping();
   await testProxmoxMissingConfig();
   await testProxmoxNoVms();
+  await testProxmoxInvalidUrlScheme();
+  await testProxmoxUrlWithQueryRejected();
+  await testProxmoxUrlHashStripped();
+  await testProxmoxHtmlResponseError();
 
   await testHetznerNormalize();
   await testHetznerOffStatus();
