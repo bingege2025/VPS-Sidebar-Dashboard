@@ -183,7 +183,17 @@ function updatePanelHelp() {
     $('apiUrl').placeholder = t('placeholderUrlLightsail');
     $('apiKey').placeholder = t('placeholderKeyLightsail');
     $('apiHash').placeholder = t('placeholderHashLightsail');
-  } else if (panelType === 'solusvm2' || panelType === 'virtfusion' || panelType === 'proxmox' || panelType === 'hetzner' || panelType === 'digitalocean') {
+  } else if (panelType === 'proxmox') {
+    $('i18n_labelUrl').textContent = t('labelUrlProxmox');
+    $('i18n_hintUrl').textContent = t('hintUrlProxmox');
+    $('i18n_labelKey').textContent = t('labelKeyProxmox');
+    $('i18n_hintKey').textContent = t('hintKeyProxmox');
+    $('i18n_labelHash').textContent = t('labelHashV2');
+    $('i18n_hintHash').textContent = t('hintHashV2');
+    $('apiUrl').placeholder = t('placeholderUrlProxmox');
+    $('apiKey').placeholder = t('placeholderKeyProxmox');
+    $('apiHash').placeholder = t('placeholderHashV2');
+  } else if (panelType === 'solusvm2' || panelType === 'virtfusion' || panelType === 'hetzner' || panelType === 'digitalocean') {
     $('i18n_labelUrl').textContent = t('labelUrlV2');
     $('i18n_hintUrl').textContent = t('hintUrlV2');
     $('i18n_labelKey').textContent = t('labelKeyV2');
@@ -448,6 +458,15 @@ function loadConfig() {
   }
 }
 
+function isValidProxmoxApiUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && !parsed.search;
+  } catch (e) {
+    return false;
+  }
+}
+
 // Save configuration
 function saveServer() {
   const name = $('serverName').value.trim();
@@ -458,6 +477,10 @@ function saveServer() {
   
   if (!name || !apiUrl || !apiKey || (panelType !== 'solusvm2' && panelType !== 'virtfusion' && panelType !== 'proxmox' && panelType !== 'hetzner' && panelType !== 'digitalocean' && !apiHash)) {
     showMsg(t('msgRequired'), false);
+    return;
+  }
+  if (panelType === 'proxmox' && !isValidProxmoxApiUrl(apiUrl)) {
+    showMsg(t('msgInvalidProxmoxUrl'), false);
     return;
   }
   
@@ -601,6 +624,10 @@ function testConnection() {
   
   if (!apiUrl || !apiKey || (panelType !== 'solusvm2' && panelType !== 'virtfusion' && panelType !== 'proxmox' && panelType !== 'hetzner' && panelType !== 'digitalocean' && !apiHash)) {
     showMsg(t('msgRequired'), false);
+    return;
+  }
+  if (panelType === 'proxmox' && !isValidProxmoxApiUrl(apiUrl)) {
+    showMsg(t('msgInvalidProxmoxUrl'), false);
     return;
   }
   

@@ -625,11 +625,27 @@ function requireProxmoxConfig(config) {
 }
 
 function normalizeProxmoxBaseUrl(config) {
-  let url = config.apiUrl.trim().replace(/\/$/, '');
-  if (!url.includes('/api2/json')) {
-    url = url + '/api2/json';
+  let raw = config.apiUrl.trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(raw)) {
+    throw new Error('Invalid Proxmox API URL. Use http:// or https:// (e.g. https://your-pve-host:8006)');
   }
-  return url;
+  if (typeof URL === 'function') {
+    let parsed;
+    try {
+      parsed = new URL(raw);
+    } catch (e) {
+      throw new Error('Invalid Proxmox API URL. Expected format: https://your-pve-host:8006');
+    }
+    if (parsed.search) {
+      throw new Error('Invalid Proxmox API URL: remove query parameters and enter your Proxmox host URL (e.g. https://your-pve-host:8006)');
+    }
+    // Strip Proxmox Web UI hash fragments (e.g. #v1:0:=node/pve)
+    raw = (parsed.origin + parsed.pathname).replace(/\/+$/, '');
+  }
+  if (!raw.includes('/api2/json')) {
+    raw = raw + '/api2/json';
+  }
+  return raw;
 }
 
 async function fetchProxmox(url, config, options = {}) {
@@ -648,7 +664,17 @@ async function fetchProxmox(url, config, options = {}) {
   const text = await response.text();
   let data = {};
   if (text) {
-    try { data = JSON.parse(text); } catch (e) {
+    try {
+      data = JSON.parse(text);
+    } catch (e) {
+      const contentType = response.headers && typeof response.headers.get === 'function'
+        ? (response.headers.get('content-type') || '')
+        : '';
+      const trimmed = text.trim();
+      const isHtml = /text\/html/i.test(contentType) || /^<(?:!doctype\s+html|html\b)/i.test(trimmed);
+      if (isHtml) {
+        throw new Error('Proxmox API returned an HTML page instead of JSON. Please check your API URL (e.g. https://your-pve-host:8006) and ensure it points to your Proxmox VE server.');
+      }
       throw new Error(`Proxmox API returned non-JSON: ${text.substring(0, 200)}`);
     }
   }
